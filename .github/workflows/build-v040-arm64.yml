@@ -1,0 +1,35 @@
+name: Build v0.4.0 Linux ARM64
+on:
+  push:
+    branches: [build-v040-arm64]
+    paths: [.github/workflows/build-v040-arm64.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 21ec2c10c28ebe42385b5062f101f002eb2633c6
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - run: sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --target aarch64-unknown-linux-musl
+      - run: |
+          BIN=target/aarch64-unknown-linux-musl/release/openab-sb
+          "$BIN" --version
+          file "$BIN" | grep -E 'ARM aarch64.*(statically linked|static-pie linked)'
+          mkdir dist
+          cp "$BIN" LICENSE openab-sb.toml.example dist/
+          (cd dist && sha256sum openab-sb > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openab-sb-v0.4.0-linux-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
